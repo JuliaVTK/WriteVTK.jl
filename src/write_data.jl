@@ -223,21 +223,20 @@ function _write_compressed_serial(buf, data, compression_level, nb)
     nothing
 end
 
-function add_data_ascii(xml, x::Union{Number,AbstractString})
-    add_text(xml, " ")
-    add_text(xml, string(x))
+function add_data_ascii(io::IO, x::Union{Number,AbstractString})
+    print(io, " ", x)
 end
 
-function add_data_ascii(xml, x::AbstractArray)
+function add_data_ascii(io::IO, x::AbstractArray)
     for v ∈ x
-        add_data_ascii(xml, v)
+        add_data_ascii(io, v)
     end
     nothing
 end
 
-function add_data_ascii(xml, data::Tuple)
+function add_data_ascii(io::IO, data::Tuple)
     for i in eachindex(data...), x in data
-        add_data_ascii(xml, x[i])
+        add_data_ascii(io, x[i])
     end
     nothing
 end
@@ -410,9 +409,13 @@ Add inline data to VTK XML file in ASCII format.
 function data_to_xml_ascii(vtk::VTKFile, xDA::XMLElement, data)
     @assert data_format(vtk) === :ascii
     set_attribute(xDA, "format", "ascii")
-    add_text(xDA, "\n")
-    add_data_ascii(xDA, data)
-    add_text(xDA, "\n")
+    # Collect all values in a buffer first. Adding them to the XML element one by one is very slow
+    # for large arrays, since libxml2 goes through all of the existing text each time.
+    io = IOBuffer()
+    print(io, "\n")
+    add_data_ascii(io, data)
+    print(io, "\n")
+    add_text(xDA, String(take!(io)))
     xDA
 end
 
